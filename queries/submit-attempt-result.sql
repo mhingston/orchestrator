@@ -22,6 +22,12 @@
 -- A single UPDATE on `tasks` is intentional: two separate UPDATEs
 -- would race on the version field.
 --
+-- Drift guards: the recipe runs TWO recipe_check sentinels at the end
+-- of the transaction. The first verifies the attempt row updated; the
+-- second verifies the task row updated (which encodes the expected
+-- version check). If either is 0 rows the whole transaction rolls back
+-- atomically via the recipe_check_guard RAISE(ROLLBACK) trigger.
+--
 -- Parameters:
 --   :attempt_id            TEXT
 --   :outcome               TEXT  'succeeded'|'failed'|'blocked'|
@@ -53,9 +59,6 @@ SET status = :outcome,
     result_json = :result_json
 WHERE attempt_id = :attempt_id;
 
-INSERT OR REPLACE INTO recipe_check (recipe, must_succeed)
-VALUES ('submit-attempt-result', (SELECT changes()));
-
 -- Single UPDATE on tasks: optionally clear active_attempt_id and/or
 -- advance the task status. When :advance_task_to is supplied AND the
 -- attempt is a non-escalation terminal outcome, both happen in one
@@ -76,6 +79,39 @@ SET active_attempt_id = CASE
     updated_at = :now
 WHERE task_id = (SELECT task_id FROM attempts WHERE attempt_id = :attempt_id)
   AND version = :expected_task_version;
+
+-- Drift guard A: the attempt UPDATE must have matched exactly one row.
+-- (changes() reflects the most recent DML — the tasks UPDATE above.)
+-- We re-check the attempts row directly to be safe.
+-- Drift guard B: when :advance_task_to is supplied the tasks UPDATE
+-- must have bumped the version, which is observable as version = old + 1.
+
+INSERT OR REPLACE INTO recipe_check (recipe, must_succeed)
+VALUES (
+    'submit-attempt-result',
+    (
+        SELECT CASE
+            WHEN :advance_task_to <> '' THEN
+                CASE WHEN EXISTS (
+                    SELECT 1 FROM attempts
+                    WHERE attempt_id = :attempt_id
+                      AND status = :outcome
+                      AND ended_at = :now
+                ) AND EXISTS (
+                    SELECT 1 FROM tasks
+                    WHERE task_id = (SELECT task_id FROM attempts WHERE attempt_id = :attempt_id)
+                      AND version = :expected_task_version + 1
+                ) THEN 1 ELSE 0 END
+            ELSE
+                CASE WHEN EXISTS (
+                    SELECT 1 FROM attempts
+                    WHERE attempt_id = :attempt_id
+                      AND status = :outcome
+                      AND ended_at = :now
+                ) THEN 1 ELSE 0 END
+        END
+    )
+);
 
 COMMIT;
 

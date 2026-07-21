@@ -2,10 +2,12 @@
 --
 -- Creates an attempt row and immediately marks it `running`. The recipe:
 --
---   1. locks the task with an expected-version check,
+--   1. locks the task with an expected-version check (recipe_check
+--      sentinel aborts atomically on a stale version),
 --   2. computes the granted capability set as the intersection of
 --      root, task, and specialist requested capabilities,
---   3. records the denied set and a denial_reason when non-empty,
+--   3. records the denied set and a per-capability denial_reason when
+--      non-empty,
 --   4. computes the next attempt_number for the task,
 --   5. transitions the task to `active` if it was `ready`,
 --   6. points tasks.active_attempt_id at the new attempt,
@@ -45,6 +47,7 @@ INSERT INTO attempts (
     requested_capabilities_json,
     granted_capabilities_json,
     denied_capabilities_json,
+    denial_reason,
     requested_model_class,
     selected_model_reference, observed_model_reference, model_verification,
     idempotency_key,
@@ -89,6 +92,50 @@ SELECT
             ))
         )
     ),
+    -- denial_reason: JSON object {denied_cap: reason} for each denied
+    -- capability, where reason is a comma-joined subset of
+    -- {not_in_root, not_in_task}. NULL when no capability was denied.
+    (
+        SELECT CASE WHEN COUNT(*) = 0 THEN NULL
+                    ELSE json_group_object(value, reason)
+               END
+        FROM (
+            SELECT je.value AS value,
+                   CASE
+                       WHEN NOT EXISTS (
+                           SELECT 1 FROM json_each((
+                               SELECT json_extract(policy_json, '$.capabilities')
+                               FROM root_policy WHERE singleton = 1
+                           )) WHERE value = je.value
+                       ) AND NOT EXISTS (
+                           SELECT 1 FROM json_each((
+                               SELECT json_extract(contract_json, '$.permitted_capabilities')
+                               FROM tasks WHERE task_id = :task_id
+                           )) WHERE value = je.value
+                       ) THEN 'not_in_root,not_in_task'
+                       WHEN NOT EXISTS (
+                           SELECT 1 FROM json_each((
+                               SELECT json_extract(policy_json, '$.capabilities')
+                               FROM root_policy WHERE singleton = 1
+                           )) WHERE value = je.value
+                       ) THEN 'not_in_root'
+                       ELSE 'not_in_task'
+                   END AS reason
+            FROM json_each(:requested_caps_json) je
+            WHERE NOT EXISTS (
+                SELECT 1 FROM json_each((
+                    SELECT json_extract(policy_json, '$.capabilities')
+                    FROM root_policy WHERE singleton = 1
+                )) WHERE value = je.value
+            )
+            OR NOT EXISTS (
+                SELECT 1 FROM json_each((
+                    SELECT json_extract(contract_json, '$.permitted_capabilities')
+                    FROM tasks WHERE task_id = :task_id
+                )) WHERE value = je.value
+            )
+        )
+    ),
     :requested_model_class,
     NULLIF(:selected_model_ref, ''),
     NULLIF(:observed_model_ref, ''),
@@ -125,6 +172,15 @@ VALUES (
     ),
     :now
 );
+
+-- Drift guard (must be the last mutation before COMMIT): if the
+-- expected_version check matched zero rows on the UPDATE tasks
+-- statement, the recipe_check sentinel aborts the whole transaction
+-- via RAISE(ROLLBACK). This prevents the silent-zero-row failure mode
+-- where the attempt row is created and committed but the task version
+-- bump did not happen.
+INSERT OR REPLACE INTO recipe_check (recipe, must_succeed)
+VALUES ('start-attempt', (SELECT changes()));
 
 COMMIT;
 

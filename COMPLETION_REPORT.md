@@ -37,9 +37,11 @@ runtime service. Every artifact is one of:
 | `schema/002_views.sql`          | Read-only projections                          |
 | `schema/003_triggers.sql`       | Transition guards, terminal-immutability, audit triggers |
 | `schema/004_seed_transitions.sql` | Allowed transitions data                     |
-| `schema/005_recipe_guards.sql`  | `recipe_check` sentinel + CHECK constraint     |
+| `schema/005_recipe_guards.sql`  | `recipe_check` sentinel + CHECK constraint + `recipe_check_guard` RAISE(ROLLBACK) trigger |
+| `schema/006_dynamic_skills.sql` | `skills` table + transition guards for propose/promote/reject |
+| `schema/007_denial_reason.sql`  | `attempts.denial_reason` (plan §8) — per-capability denial reasons |
 
-Versions recorded: 1 → 2 → 3 → 4 → 5.
+Versions recorded: 1 → 2 → 3 → 4 → 5 → 6 → 7.
 
 Verified by:
 
@@ -49,11 +51,13 @@ sqlite3 :memory: < schema/002_views.sql
 sqlite3 :memory: < schema/003_triggers.sql
 sqlite3 :memory: < schema/004_seed_transitions.sql
 sqlite3 :memory: < schema/005_recipe_guards.sql
+sqlite3 :memory: < schema/006_dynamic_skills.sql
+sqlite3 :memory: < schema/007_denial_reason.sql
 sqlite3 :memory: "SELECT COUNT(*) FROM allowed_task_transitions; ..."
 ```
 
 Transition counts: task 17, attempt 8, effect 10, escalation 4,
-decision 2, session 2.
+decision 2, session 2, skill 3.
 
 ## 3. Skill catalogue
 
@@ -80,9 +84,13 @@ decision 2, session 2.
 
 ## 4. Transaction-recipe catalogue
 
-35 recipes in `queries/`. Each begins with `BEGIN IMMEDIATE`,
+38 recipes in `queries/`. Each begins with `BEGIN IMMEDIATE`,
 performs the mutation, appends an event, and commits. The
-`recipe_check` sentinel catches silent zero-row updates.
+`recipe_check` sentinel + `recipe_check_guard` RAISE(ROLLBACK)
+trigger is the canonical drift guard: a recipe that matches zero
+rows on its expected-version UPDATE is rolled back atomically. The
+sentinel is the LAST mutation before COMMIT in every recipe that
+uses it.
 
 | Recipe                                  | Purpose                              |
 | --------------------------------------- | ------------------------------------ |
@@ -148,7 +156,7 @@ acceptance criteria; a host implements the host-track portion.
 ```sh
 sqlite3 tests.db < schema/*.sql
 sqlite3 tests.db < tests/e2e-success.sql    # 22 events, task completed
-sqlite3 tests.db < tests/e2e-failure.sql    # 33 events, task failed
+sqlite3 tests.db < tests/e2e-failure.sql    # 32 events, task failed
 sqlite3 tests.db < tests/e2e-recovery.sql   # effect observed after reconciliation
 ```
 
@@ -169,8 +177,8 @@ Section 25 acceptance criteria, mapped to evidence:
 | g   | Every subagent invocation has an attempt record             | `start-attempt.sql` runs before the host invokes the subagent |
 | h   | Every retry creates a new attempt                           | `attempts` has UNIQUE(task_id, attempt_number)                |
 | i   | Terminal attempts are immutable                             | `attempts_terminal_immutable` trigger                        |
-| j   | Expected-version conflicts enforced by SQLite transactions  | `recipe_check` sentinel + WHERE clauses on version            |
-| k   | Requested/granted/denied capabilities durable               | columns `requested/granted/denied_capabilities_json` on `attempts` |
+| j   | Expected-version conflicts enforced by SQLite transactions  | `recipe_check` sentinel + `recipe_check_guard` RAISE(ROLLBACK) trigger (005); sentinel is the LAST mutation before COMMIT in every recipe that uses it |
+| k   | Requested/granted/denied capabilities durable               | columns `requested/granted/denied_capabilities_json` + `denial_reason` (added in 007) on `attempts` |
 | l   | Child can request a stronger model                          | `escalation_request.type = stronger-model` allowed           |
 | m   | Child cannot approve its own escalation                     | Schema forbids; only coordinator runs `record-escalation-decision.sql` |
 | n   | Model ceilings enforced                                     | Test 08 demonstrates rejection                               |
@@ -183,7 +191,7 @@ Section 25 acceptance criteria, mapped to evidence:
 | u   | Reviewers cannot implement or repair                        | `skills/reviewer/SKILL.md` and `reviewer-result.schema.json` forbid it (schema rejects `effect_proposals`) |
 | v   | Review findings create repair attempts                      | `skills/verify-result/SKILL.md`                               |
 | w   | Task-local specialists pin skill versions + hashes         | `specialist-spec.schema.json` requires `content_hash`         |
-| x   | Shared skill promotion requires operator authority          | `skills/select-specialist/SKILL.md` and `AGENTS.md`          |
+| x   | Shared skill promotion requires operator authority          | `skills/select-specialist/SKILL.md` and `AGENTS.md`; `tests/e2e-skill-proposal.sql` proves illegal promotion aborts |
 | y   | History reconstructable from SQLite alone                   | `task-history.sql` + `events_no_update/delete` triggers       |
 | z   | All eval scenarios have recorded results                    | `evals/expected/*.json`                                       |
 | aa  | Documentation states host-enforcement limitations           | `docs/limitations.md`                                         |

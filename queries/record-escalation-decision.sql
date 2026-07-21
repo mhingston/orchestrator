@@ -33,18 +33,35 @@ SET status = :decision,
 WHERE escalation_id = :escalation_id
   AND status = 'pending';
 
-INSERT OR REPLACE INTO recipe_check (recipe, must_succeed)
-VALUES ('record-escalation-decision', (SELECT changes()));
-
 -- When approved and a new model class is supplied, update the parent
 -- attempt so the *next* attempt (started via start-attempt.sql with
 -- previous_attempt_id) inherits the escalation context. We do NOT
 -- mutate the current attempt's status; it remains terminal.
+-- Note: this UPDATE is conditional and may match 0 rows without the
+-- recipe needing to fail. The drift guard below checks the
+-- escalations UPDATE explicitly.
 UPDATE attempts
 SET requested_model_class = :new_model_class
 WHERE attempt_id = :attempt_id
   AND :decision = 'approved'
   AND :new_model_class <> '';
+
+-- Drift guard (must be the last mutation before COMMIT): the
+-- escalation UPDATE must have matched exactly one row. We re-query
+-- the escalation rather than using changes() because the optional
+-- attempts UPDATE above can change changes()'s return value.
+INSERT OR REPLACE INTO recipe_check (recipe, must_succeed)
+VALUES (
+    'record-escalation-decision',
+    (
+        SELECT CASE WHEN EXISTS (
+            SELECT 1 FROM escalations
+            WHERE escalation_id = :escalation_id
+              AND status = :decision
+              AND decided_at = :now
+        ) THEN 1 ELSE 0 END
+    )
+);
 
 COMMIT;
 

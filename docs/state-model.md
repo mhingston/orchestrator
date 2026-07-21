@@ -161,19 +161,29 @@ Only one row may be in `active` at a time, enforced by the
 
 ## Capability delta on attempt creation
 
-Each attempt persists three sets and a denial reason:
+Each attempt persists three capability sets and a per-capability denial
+reason:
 
 ```
 requested_capabilities_json
 granted_capabilities_json
 denied_capabilities_json
-denial_reason        (TEXT; NULL if no denial)
+denial_reason        (TEXT; NULL if no denial;
+                      otherwise JSON object {cap: reason})
 ```
 
 The intersection is computed *inside the recipe*:
 
 ```sql
 granted = root ∩ task ∩ specialist
+```
+
+The `denial_reason` value is a JSON object whose keys are the denied
+capabilities and whose values are a comma-joined subset of
+`not_in_root` and `not_in_task`. Example:
+
+```json
+{"effect.apply":"not_in_root,not_in_task","result.submit":"not_in_task"}
 ```
 
 The coordinator inspects this delta before invoking the subagent and

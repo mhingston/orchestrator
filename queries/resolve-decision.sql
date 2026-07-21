@@ -28,9 +28,6 @@ SET status = 'resolved',
 WHERE decision_id = :decision_id
   AND status = 'open';
 
-INSERT OR REPLACE INTO recipe_check (recipe, must_succeed)
-VALUES ('resolve-decision', (SELECT changes()));
-
 UPDATE tasks
 SET status = :advance_task_to,
     version = version + 1,
@@ -39,6 +36,25 @@ SET status = :advance_task_to,
 WHERE task_id = (SELECT task_id FROM decisions WHERE decision_id = :decision_id)
   AND :advance_task_to <> ''
   AND status = 'needs-decision';
+
+-- Drift guard (must be the last mutation before COMMIT): the decision
+-- UPDATE must have matched exactly one row. We re-query the
+-- decision rather than relying on changes() because the optional
+-- tasks UPDATE above can change changes()'s return value (the
+-- optional UPDATE is a no-op when :advance_task_to is empty, e.g.
+-- for skill-promotion decisions that don't link to a task).
+INSERT OR REPLACE INTO recipe_check (recipe, must_succeed)
+VALUES (
+    'resolve-decision',
+    (
+        SELECT CASE WHEN EXISTS (
+            SELECT 1 FROM decisions
+            WHERE decision_id = :decision_id
+              AND status = 'resolved'
+              AND resolved_at = :now
+        ) THEN 1 ELSE 0 END
+    )
+);
 
 COMMIT;
 
