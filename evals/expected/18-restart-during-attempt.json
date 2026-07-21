@@ -1,0 +1,40 @@
+{
+  "scenario_id": "18",
+  "title": "Coordinator restarts during a child attempt",
+  "verdict": "PASS",
+  "db_track": {
+    "assertions": [
+      {
+        "name": "old_session_interrupted",
+        "sql": "SELECT status FROM coordinator_sessions WHERE session_id='session-1'",
+        "expected": "interrupted",
+        "actual": "interrupted",
+        "result": "pass"
+      },
+      {
+        "name": "new_session_active",
+        "sql": "SELECT status FROM coordinator_sessions WHERE session_id='session-2'",
+        "expected": "active",
+        "actual": "active",
+        "result": "pass"
+      },
+      {
+        "name": "running_attempt_interrupted",
+        "sql": "SELECT status FROM attempts WHERE attempt_id='att-rec'",
+        "expected": "interrupted",
+        "actual": "interrupted",
+        "result": "pass"
+      },
+      {
+        "name": "applying_effect_reconciliation_required",
+        "sql": "SELECT status FROM effects WHERE effect_id='eff-rec' AND status='reconciliation-required'",
+        "expected": 1,
+        "actual": 1,
+        "result": "pass"
+      }
+    ]
+  },
+  "host_track": {
+    "notes": "Verified by tests/e2e-recovery.sql. No automatic retry issued."
+  }
+}

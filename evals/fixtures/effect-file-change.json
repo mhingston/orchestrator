@@ -1,0 +1,24 @@
+{
+  "$schema": "../schemas/effect-proposal.schema.json",
+  "schema_version": "1",
+  "effect_type": "file-change",
+  "target": "internal/service.go",
+  "description": "Apply the proposed validation change.",
+  "payload": {
+    "format": "patch",
+    "content": "--- a/internal/service.go\n+++ b/internal/service.go\n@@\n func Validate() error {\n+    if x == nil {\n+        return errors.New(\"nil input\")\n+    }\n     return nil\n }\n"
+  },
+  "risk": "medium",
+  "requires_operator_approval": false,
+  "preconditions": [
+    {
+      "kind": "sha256",
+      "target": "internal/service.go",
+      "expected": "sha256:placeholder"
+    }
+  ],
+  "expected_observations": [
+    "The new validation branch exists",
+    "Relevant tests pass"
+  ]
+}

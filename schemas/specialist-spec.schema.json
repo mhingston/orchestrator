@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orchestrator.local/schemas/specialist-spec.schema.json",
+  "title": "SpecialistSpec",
+  "description": "Task-local specialist configuration. Persisted on the attempt as attempts.specialist_spec_json. Hash recorded as attempts.specialist_spec_hash. Never becomes a persistent role automatically.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "lifetime",
+    "archetype",
+    "skills",
+    "requested_capabilities",
+    "model_policy",
+    "delegation",
+    "task_id",
+    "task_version"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "string", "const": "1" },
+    "lifetime": { "type": "string", "const": "task-local" },
+    "archetype": {
+      "type": "string",
+      "enum": ["investigator", "planner", "implementer", "reviewer"]
+    },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "version", "content_hash"],
+        "additionalProperties": false,
+        "properties": {
+          "name":         { "type": "string", "minLength": 1 },
+          "version":      { "type": "string", "minLength": 1 },
+          "content_hash": {
+            "type": "string",
+            "pattern": "^sha256:[a-f0-9]{64}$"
+          }
+        }
+      }
+    },
+    "requested_capabilities": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "context.read",
+          "agent.delegate",
+          "effect.propose",
+          "effect.apply",
+          "result.submit",
+          "task.complete",
+          "decision.request",
+          "model.escalation.request",
+          "capability.escalation.request",
+          "skill.propose",
+          "skill.promote"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "model_policy": {
+      "type": "object",
+      "required": ["initial_class", "ceiling_class"],
+      "additionalProperties": false,
+      "properties": {
+        "initial_class": {
+          "type": "string",
+          "enum": ["economy", "standard", "strong-reasoning", "frontier"]
+        },
+        "ceiling_class": {
+          "type": "string",
+          "enum": ["economy", "standard", "strong-reasoning", "frontier"]
+        }
+      }
+    },
+    "delegation": {
+      "type": "object",
+      "required": ["allowed"],
+      "additionalProperties": false,
+      "properties": {
+        "allowed": { "type": "boolean", "const": false }
+      }
+    },
+    "task_id":      { "type": "string", "pattern": "^task-[a-f0-9]{32}$" },
+    "task_version": { "type": "integer", "minimum": 1 }
+  }
+}

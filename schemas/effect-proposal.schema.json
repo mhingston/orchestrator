@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orchestrator.local/schemas/effect-proposal.schema.json",
+  "title": "EffectProposal",
+  "description": "A subagent's proposal for an external effect. Subagents only propose; the coordinator validates, prepares, applies, and observes.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "effect_type",
+    "target",
+    "description",
+    "payload",
+    "risk",
+    "requires_operator_approval",
+    "preconditions",
+    "expected_observations"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "string", "const": "1" },
+    "effect_type": {
+      "type": "string",
+      "enum": [
+        "file-change",
+        "command-execution",
+        "api-mutation",
+        "message-send",
+        "ticket-create",
+        "ticket-update"
+      ]
+    },
+    "target": { "type": "string", "minLength": 1 },
+    "description": { "type": "string", "minLength": 1 },
+    "payload": {
+      "type": "object",
+      "required": ["format"],
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": ["patch", "replacement", "command",
+                   "api-call", "message-body", "ticket-payload"]
+        },
+        "content": { "type": "string" }
+      }
+    },
+    "risk": {
+      "type": "string",
+      "enum": ["low", "medium", "high", "destructive", "irreversible"]
+    },
+    "requires_operator_approval": { "type": "boolean" },
+    "preconditions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["kind", "target", "expected"],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["sha256", "file-exists", "path-exists",
+                     "command-exit", "api-state"]
+          },
+          "target":  { "type": "string" },
+          "expected": { "type": "string" }
+        }
+      }
+    },
+    "expected_observations": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    }
+  }
+}

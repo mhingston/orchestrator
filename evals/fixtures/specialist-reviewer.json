@@ -1,0 +1,21 @@
+{
+  "$schema": "../schemas/specialist-spec.schema.json",
+  "schema_version": "1",
+  "lifetime": "task-local",
+  "archetype": "reviewer",
+  "skills": [],
+  "requested_capabilities": [
+    "context.read",
+    "result.submit",
+    "decision.request"
+  ],
+  "model_policy": {
+    "initial_class": "strong-reasoning",
+    "ceiling_class": "strong-reasoning"
+  },
+  "delegation": {
+    "allowed": false
+  },
+  "task_id": "task-00000000000000000000000000000000",
+  "task_version": 1
+}

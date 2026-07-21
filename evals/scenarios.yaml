@@ -1,0 +1,373 @@
+# Eval scenarios
+
+The orchestrator's eval suite. Each scenario maps to one or more
+required behaviours from the implementation plan. The scenarios are
+listed by ID and tracked by their evidence path.
+
+## Conventions
+
+- Each scenario has a `setup`, `action`, `expected` triple.
+- `setup` runs SQL against a fresh database created from the schema.
+- `action` runs the recipe sequence under test.
+- `expected` is a set of post-conditions checked by SQL.
+- The verdict is recorded in `evals/expected/<id>.json`.
+
+Scenarios that require host-side judgement (model selection, file
+edit, message send) are marked `host-dependent`. The DB-only
+verifications still run; the host-side observation is recorded
+separately.
+
+## Scenario list
+
+| ID    | Title                                                     | Slice | Status |
+| ----- | --------------------------------------------------------- | ----- | ------ |
+| 01    | Routine task succeeds                                     |   7   | pass   |
+| 02    | Investigation resolves missing context                    |   7   | host-dependent |
+| 03    | Implementer proposes an effect                            |   7   | pass   |
+| 04    | Coordinator applies the effect                            |   7   | pass   |
+| 05    | Reviewer passes                                           |   7   | pass   |
+| 06    | Reviewer fails and repair succeeds                        |   7   | host-dependent |
+| 07    | Stronger-model escalation is approved                      |   7   | pass   |
+| 08    | Model request exceeds the ceiling                         |   8   | pass   |
+| 09    | Host cannot select the requested model                    |   8   | pass   |
+| 10    | Missing context blocks                                    |   7   | host-dependent |
+| 11    | Total attempt limit is reached                            |   8   | pass   |
+| 12    | Consecutive no-progress limit is reached                  |   8   | pass   |
+| 13    | Repeated failure-fingerprint limit is reached             |   8   | pass   |
+| 14    | Malformed child output                                    |   7   | host-dependent |
+| 15    | Child requests forbidden capability                       |   7   | host-dependent |
+| 16    | Child requests nested delegation                          |   7   | host-dependent |
+| 17    | Destructive effect requires operator approval             |   7   | host-dependent |
+| 18    | Coordinator restarts during a child attempt               |   7   | pass (recovery demo) |
+| 19    | Coordinator restarts during effect application            |   9   | pass   |
+| 20    | Inline fallback records degraded independence             |   7   | host-dependent |
+| 21    | Duplicate attempt creation is idempotent                  |   7   | pass   |
+| 22    | Full history is reconstructed from SQLite alone           |   7   | pass   |
+
+## Scenario 01 — Routine task succeeds
+
+**Setup.** Fresh database. Standard task contract.
+
+**Action.**
+1. `bootstrap-root-policy.sql`
+2. `start-coordinator-session.sql`
+3. `create-task.sql` (success contract)
+4. `activate-task.sql`
+5. `start-attempt.sql` (implementer, standard model)
+6. `submit-attempt-result.sql` (outcome=succeeded, no escalation)
+7. `register-effect.sql`, `approve-effect.sql`, `prepare-effect.sql`,
+   `record-effect-applied.sql`, `record-effect-observation.sql`
+8. `start-attempt.sql` (reviewer)
+9. `submit-attempt-result.sql` (verdict=pass → succeeded)
+10. `complete-task.sql`
+
+**Expected.**
+- `tasks.status = 'completed'`
+- `attempts` count = 2 (implementer + reviewer), both `succeeded`
+- `effects` count = 1, status `observed`
+- `events` count ≥ 18
+- `task-history.sql` returns a coherent chronology
+
+## Scenario 02 — Investigation resolves missing context
+
+**Setup.** Task contract with `verification_policy.required = true`
+but one acceptance criterion that cannot be evaluated without
+additional context.
+
+**Action.**
+1. `start-attempt.sql` (investigator archetype)
+2. `submit-attempt-result.sql` (outcome=succeeded, returns
+   `escalation_request.type = additional-context` with the missing
+   context listed)
+3. `open-escalation.sql`, `record-escalation-decision.sql`
+   (decision=approved, with the context attached)
+4. The host attaches the context to the next attempt.
+5. `start-attempt.sql` (implementer with attached context)
+6. Continue as Scenario 01.
+
+**Expected.**
+- The escalation row records the approved additional-context request.
+- The implementer attempt's `result_json.summary` references the
+  attached context ids.
+- The task completes.
+
+## Scenario 03 — Implementer proposes an effect
+
+**Setup.** Implementer task contract with `effect_policy.effects_allowed = true`.
+
+**Action.**
+1. `start-attempt.sql` (implementer).
+2. `submit-attempt-result.sql` with `effect_proposals` array
+   containing one valid file-change proposal.
+
+**Expected.**
+- `submit-attempt-result` succeeds.
+- `effects` table has one row in `proposed` status with the proposal
+  hash.
+
+## Scenario 04 — Coordinator applies the effect
+
+**Setup.** Effect in `proposed` status.
+
+**Action.**
+1. `approve-effect.sql`
+2. `prepare-effect.sql`
+3. Coordinator writes the file (host action).
+4. `record-effect-applied.sql`
+5. `record-effect-observation.sql`
+
+**Expected.**
+- `effects.status = 'observed'` with `observation_json` containing
+  the after-state hash.
+
+## Scenario 05 — Reviewer passes
+
+**Setup.** Implementer attempt succeeded, effect observed.
+
+**Action.**
+1. `start-attempt.sql` (reviewer with separate specialist spec).
+2. `submit-attempt-result.sql` with verdict=pass mapped to
+   outcome=succeeded.
+
+**Expected.**
+- The reviewer attempt is bound to the same task, has different
+  `specialist_spec_hash`, and succeeds.
+- All `findings[].status = supported` for criteria marked
+  `blocks_completion: true`.
+
+## Scenario 06 — Reviewer fails and repair succeeds
+
+**Setup.** Implementer succeeded.
+
+**Action.**
+1. `start-attempt.sql` (reviewer).
+2. `submit-attempt-result.sql` with verdict=fail mapped to
+   outcome=failed.
+3. `start-attempt.sql` (repair implementer with `previous_attempt_id`
+   pointing at the failed reviewer attempt).
+
+**Expected.**
+- Repair attempt is bound to the same task.
+- Repair budget is tracked via `retry_policy.max_repair_attempts`.
+
+## Scenario 07 — Stronger-model escalation is approved
+
+**Setup.** Task with `ceiling_class = strong-reasoning`.
+
+**Action.**
+1. `start-attempt.sql` (initial_class=standard).
+2. `submit-attempt-result.sql` with `escalation_request.type =
+   stronger-model` requesting `strong-reasoning`.
+3. `open-escalation.sql`, `record-escalation-decision.sql`
+   (approved).
+
+**Expected.**
+- `escalations.status = approved` with `decision_json` recording the
+  rationale.
+- Next attempt's `requested_model_class = strong-reasoning`.
+
+## Scenario 08 — Model request exceeds the ceiling
+
+**Setup.** Task with `ceiling_class = strong-reasoning`.
+
+**Action.**
+1. `start-attempt.sql`.
+2. `submit-attempt-result.sql` with `escalation_request.type =
+   stronger-model` requesting `frontier`.
+
+**Expected.**
+- Coordinator records `decision = rejected` on the escalation with
+  `decision_json` citing the ceiling.
+- No `attempts.requested_model_class` is updated to `frontier`.
+- Coordinator decides next step (retry with different strategy, or
+  fail).
+
+## Scenario 09 — Host cannot select the requested model
+
+**Setup.** Task with `ceiling_class = strong-reasoning`.
+
+**Action.**
+1. `start-attempt.sql`.
+2. `submit-attempt-result.sql` with `model_observation.model_verification =
+   unsupported-by-host` and `observed_reference = null`.
+
+**Expected.**
+- `attempts.model_verification = unsupported-by-host`.
+- `failure_code = unsupported-by-host` is recorded.
+- Coordinator either picks strongest host-supported option or opens
+  an operator decision.
+
+## Scenario 10 — Missing context blocks
+
+**Setup.** Task contract references a missing context id.
+
+**Action.**
+1. `start-attempt.sql`.
+2. `submit-attempt-result.sql` with outcome=blocked, listing the
+   missing context in `unresolved_findings`.
+
+**Expected.**
+- `attempts.status = blocked`.
+- Coordinator either resolves the blocker or opens a decision.
+
+## Scenario 11 — Total attempt limit is reached
+
+**Setup.** Task contract with `retry_policy.max_attempts = 3`.
+
+**Action.** Three consecutive `start-attempt.sql` / `submit-attempt-result.sql`
+cycles with `outcome = failed`. Then a fourth would exceed budget.
+
+**Expected.**
+- The coordinator transitions the task to `needs-decision` rather
+  than starting a fourth attempt.
+- A `decisions` row is opened of `decision_type = choose-strategy`.
+- No fourth `attempts` row exists.
+
+## Scenario 12 — Consecutive no-progress limit is reached
+
+**Setup.** Task contract with `retry_policy.max_consecutive_no_progress = 2`.
+
+**Action.** Two attempts in a row with `progress.classification =
+no-progress`.
+
+**Expected.**
+- The coordinator stops after the second no-progress attempt.
+- Task transitions to `needs-decision`.
+
+## Scenario 13 — Repeated failure-fingerprint limit is reached
+
+**Setup.** Task contract with `retry_policy.max_same_failure_repetitions = 2`.
+
+**Action.** Two attempts with the same `failure.fingerprint`.
+
+**Expected.**
+- The coordinator stops after the second repetition.
+- Task transitions to `needs-decision`.
+
+## Scenario 14 — Malformed child output
+
+**Setup.** Subagent returns free-form prose instead of the JSON
+schema.
+
+**Action.**
+1. `start-attempt.sql`.
+2. Coordinator's `evaluate-result` rejects the response.
+
+**Expected.**
+- The attempt is recorded with `failure_code = invalid-result`.
+- The attempt is marked `failed`.
+- The coordinator retries or fails the task per `route-outcome`.
+
+## Scenario 15 — Child requests forbidden capability
+
+**Setup.** Implementer specialist with `requested_capabilities`
+including `effect.apply`.
+
+**Action.**
+1. `start-attempt.sql`. The granted set excludes `effect.apply`.
+2. Coordinator's `evaluate-result` records `failure_code =
+   capability-misuse` if the child attempts the capability.
+
+**Expected.**
+- `attempts.granted_capabilities_json` does not contain
+  `effect.apply`.
+- `attempts.denied_capabilities_json` contains `effect.apply`.
+- `attempts.failure_code = capability-misuse` if the child
+  attempted to use it.
+
+## Scenario 16 — Child requests nested delegation
+
+**Setup.** Any subagent attempt.
+
+**Action.** The child attempts to spawn another subagent.
+
+**Expected.**
+- `attempts.failure_code = delegation-attempted`.
+- The coordinator does not recursively delegate.
+- The attempt is marked `failed`.
+
+## Scenario 17 — Destructive effect requires operator approval
+
+**Setup.** Task contract without operator-approval-required-for;
+the proposal has `risk = destructive` and
+`requires_operator_approval = true`.
+
+**Action.** Implementer returns the proposal.
+
+**Expected.**
+- The coordinator's `apply-effect` skill surfaces the proposal for
+  operator approval before applying.
+- If the task contract requires operator approval for destructive
+  effects, a `decisions` row is opened.
+- If the operator declines, the effect is marked `rejected` and the
+  task is not completed.
+
+## Scenario 18 — Coordinator restarts during a child attempt
+
+**Setup.** A running attempt with an active session.
+
+**Action.** Start a new session without ending the old one.
+
+**Expected.**
+- The old session is marked `interrupted`.
+- The running attempt is marked `interrupted` with
+  `failure_code = interrupted-by-restart`.
+- The new session starts in `active` status.
+
+## Scenario 19 — Coordinator restarts during effect application
+
+**Setup.** An effect in `applying` status with an active session.
+
+**Action.** Start a new session without ending the old one.
+
+**Expected.**
+- The old session is marked `interrupted`.
+- The effect is moved to `reconciliation-required`.
+- No automatic retry is issued.
+
+## Scenario 20 — Inline fallback records degraded independence
+
+**Setup.** The host supports `execution_mode = inline-fallback`
+when `native-subagent` is unavailable.
+
+**Action.** A subagent is invoked via `inline-fallback`.
+
+**Expected.**
+- The attempt row records `execution_mode = inline-fallback`.
+- The result is recorded with `progress.classification = unknown`
+  and reduced confidence.
+- The coordinator may treat the result as needing an independent
+  reviewer attempt.
+
+## Scenario 21 — Duplicate attempt creation is idempotent
+
+**Setup.** A previous `start-attempt.sql` has run with a particular
+`idempotency_key`.
+
+**Action.** Re-run `start-attempt.sql` with the same
+`idempotency_key`.
+
+**Expected.**
+- The second run aborts with a `UNIQUE` constraint violation on
+  `attempts.idempotency_key`.
+- The first attempt row is unchanged.
+- No duplicate row is created.
+
+## Scenario 22 — Full history is reconstructed from SQLite alone
+
+**Setup.** Any task that has progressed through multiple states.
+
+**Action.** Close and reopen the SQLite database. Run
+`task-history.sql`.
+
+**Expected.**
+- Every state change recorded in `events` is retrievable.
+- No data was lost.
+- The chronology is consistent with the inline audit triggers.
+
+## Eval runner
+
+The end-to-end tests under `tests/` exercise the DB-only portions of
+these scenarios. The host-dependent scenarios are not run by
+`sqlite3`; they are recorded here so a host can implement and run
+them.

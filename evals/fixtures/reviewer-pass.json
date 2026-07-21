@@ -1,0 +1,24 @@
+{
+  "$schema": "../schemas/reviewer-result.schema.json",
+  "schema_version": "1",
+  "task_id": "task-00000000000000000000000000000000",
+  "reviewer_attempt_id": "attempt-00000000000000000000000000000000",
+  "artifact_attempt_id": "attempt-00000000000000000000000000000001",
+  "verdict": "pass",
+  "findings": [
+    {
+      "criterion": "The requested behaviour is present",
+      "status": "supported",
+      "evidence": "Verified the file contents match the proposal payload.",
+      "blocks_completion": true
+    }
+  ],
+  "repair_recommendations": [],
+  "decisions_requested": [],
+  "confidence": 0.93,
+  "model_observation": {
+    "requested_class": "strong-reasoning",
+    "observed_reference": null,
+    "model_verification": "host-reported"
+  }
+}

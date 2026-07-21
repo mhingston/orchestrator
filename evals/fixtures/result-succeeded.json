@@ -1,0 +1,58 @@
+{
+  "$schema": "../schemas/attempt-result.schema.json",
+  "schema_version": "1",
+  "task_id": "task-00000000000000000000000000000000",
+  "attempt_id": "attempt-00000000000000000000000000000000",
+  "outcome": "succeeded",
+  "summary": "Prepared the requested implementation proposal.",
+  "acceptance_evidence": [
+    {
+      "criterion": "The requested behaviour is present",
+      "status": "supported",
+      "evidence": "Verified via /path/to/file diff against expected sha256."
+    }
+  ],
+  "artifacts": [],
+  "effect_proposals": [
+    {
+      "$schema": "../../schemas/effect-proposal.schema.json",
+      "schema_version": "1",
+      "effect_type": "file-change",
+      "target": "internal/service.go",
+      "description": "Apply the proposed validation change.",
+      "payload": {
+        "format": "patch",
+        "content": "--- a/internal/service.go\n+++ b/internal/service.go\n@@\n func Validate() error {\n+    if x == nil {\n+        return errors.New(\"nil input\")\n+    }\n     return nil\n }\n"
+      },
+      "risk": "medium",
+      "requires_operator_approval": false,
+      "preconditions": [
+        {
+          "kind": "sha256",
+          "target": "internal/service.go",
+          "expected": "sha256:placeholder"
+        }
+      ],
+      "expected_observations": [
+        "The new validation branch exists",
+        "Relevant tests pass"
+      ]
+    }
+  ],
+  "unresolved_findings": [],
+  "decisions_requested": [],
+  "progress": {
+    "classification": "meaningful-progress",
+    "new_evidence": ["patch generated", "preconditions captured"],
+    "remaining_uncertainty": []
+  },
+  "failure": null,
+  "escalation_request": null,
+  "confidence": 0.82,
+  "model_observation": {
+    "requested_class": "standard",
+    "selected_reference": null,
+    "observed_reference": null,
+    "model_verification": "requested-only"
+  }
+}

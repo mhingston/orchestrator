@@ -1,0 +1,56 @@
+{
+  "$schema": "../schemas/task-contract.schema.json",
+  "schema_version": "1",
+  "objective": "Implement the requested behaviour",
+  "non_goals": [
+    "do not refactor unrelated modules",
+    "do not change public API"
+  ],
+  "acceptance_criteria": [
+    "The requested behaviour is present in the codebase",
+    "Relevant verification passes",
+    "Existing tests still pass"
+  ],
+  "constraints": [
+    "No new runtime dependencies",
+    "Backward-compatible with the prior schema version"
+  ],
+  "evidence_required": [
+    "Diff against current state",
+    "Verification output",
+    "Test output"
+  ],
+  "permitted_capabilities": [
+    "context.read",
+    "effect.propose",
+    "result.submit",
+    "decision.request",
+    "model.escalation.request"
+  ],
+  "model_policy": {
+    "initial_class": "standard",
+    "ceiling_class": "strong-reasoning",
+    "max_escalations": 2
+  },
+  "retry_policy": {
+    "max_attempts": 4,
+    "max_consecutive_no_progress": 2,
+    "max_same_failure_repetitions": 2,
+    "max_repair_attempts": 2
+  },
+  "verification_policy": {
+    "required": true,
+    "minimum_independence": "separate-subagent"
+  },
+  "effect_policy": {
+    "effects_allowed": true,
+    "operator_approval_required_for": [
+      "destructive",
+      "irreversible",
+      "external-message",
+      "financial"
+    ]
+  },
+  "expected_artifact_type": "effect-proposal",
+  "completion_authority": "coordinator"
+}

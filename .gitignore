@@ -1,0 +1,26 @@
+# Build artifacts
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# OS noise
+.DS_Store
+Thumbs.db
+
+# Editor noise
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# Python (used only for schema validation, not committed)
+__pycache__/
+*.pyc
+
+# Local scratch
+.tmp/
+scratch/

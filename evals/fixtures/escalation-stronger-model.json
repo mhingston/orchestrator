@@ -1,0 +1,14 @@
+{
+  "$schema": "../schemas/escalation-request.schema.json",
+  "schema_version": "1",
+  "type": "stronger-model",
+  "reason_code": "insufficient-model-capability",
+  "justification": "The remaining ambiguity requires deeper cross-file reasoning.",
+  "evidence": [
+    "Investigated the current implementation",
+    "Two unresolved invariants remain"
+  ],
+  "requested": {
+    "model_class": "strong-reasoning"
+  }
+}

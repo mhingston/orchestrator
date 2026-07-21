@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orchestrator.local/schemas/task-contract.schema.json",
+  "title": "TaskContract",
+  "description": "Schema-versioned contract that binds a task. Stored as tasks.contract_json. Mutating contract fields on an existing task is forbidden by the database.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "objective",
+    "acceptance_criteria",
+    "permitted_capabilities",
+    "model_policy",
+    "retry_policy",
+    "verification_policy",
+    "effect_policy",
+    "completion_authority"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1"
+    },
+    "objective": {
+      "type": "string",
+      "minLength": 1
+    },
+    "parent_task_id": {
+      "type": ["string", "null"]
+    },
+    "non_goals": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "acceptance_criteria": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "constraints": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "evidence_required": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "permitted_capabilities": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "string",
+        "enum": [
+          "context.read",
+          "agent.delegate",
+          "effect.propose",
+          "effect.apply",
+          "result.submit",
+          "task.complete",
+          "decision.request",
+          "model.escalation.request",
+          "capability.escalation.request",
+          "skill.propose",
+          "skill.promote"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "model_policy": {
+      "type": "object",
+      "required": ["initial_class", "ceiling_class", "max_escalations"],
+      "additionalProperties": false,
+      "properties": {
+        "initial_class": {
+          "type": "string",
+          "enum": ["economy", "standard", "strong-reasoning", "frontier"]
+        },
+        "ceiling_class": {
+          "type": "string",
+          "enum": ["economy", "standard", "strong-reasoning", "frontier"]
+        },
+        "max_escalations": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        }
+      }
+    },
+    "retry_policy": {
+      "type": "object",
+      "required": [
+        "max_attempts",
+        "max_consecutive_no_progress",
+        "max_same_failure_repetitions",
+        "max_repair_attempts"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "max_attempts":             { "type": "integer", "minimum": 1, "maximum": 100 },
+        "max_consecutive_no_progress": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "max_same_failure_repetitions": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "max_repair_attempts":      { "type": "integer", "minimum": 0, "maximum": 100 }
+      }
+    },
+    "verification_policy": {
+      "type": "object",
+      "required": ["required"],
+      "additionalProperties": false,
+      "properties": {
+        "required": { "type": "boolean" },
+        "minimum_independence": {
+          "type": "string",
+          "enum": ["same-subagent", "separate-subagent", "external-verifier"]
+        }
+      }
+    },
+    "effect_policy": {
+      "type": "object",
+      "required": ["effects_allowed"],
+      "additionalProperties": false,
+      "properties": {
+        "effects_allowed": { "type": "boolean" },
+        "operator_approval_required_for": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["destructive", "irreversible", "external-message", "financial"]
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "expected_artifact_type": {
+      "type": "string"
+    },
+    "completion_authority": {
+      "type": "string",
+      "enum": ["coordinator"]
+    }
+  }
+}

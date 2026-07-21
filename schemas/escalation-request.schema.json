@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orchestrator.local/schemas/escalation-request.schema.json",
+  "title": "EscalationRequest",
+  "description": "A subagent's request that only the coordinator may decide. Persisted in escalations.request_json. The coordinator records the decision in escalations.decision_json.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "type",
+    "reason_code",
+    "justification",
+    "evidence"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "string", "const": "1" },
+    "type": {
+      "type": "string",
+      "enum": [
+        "stronger-model",
+        "additional-context",
+        "new-specialist",
+        "extra-skill",
+        "broader-capability",
+        "human-decision",
+        "increased-budget",
+        "dependency-resolution"
+      ]
+    },
+    "reason_code": {
+      "type": "string",
+      "enum": [
+        "insufficient-model-capability",
+        "missing-context",
+        "wrong-archetype",
+        "missing-skill",
+        "missing-capability",
+        "needs-operator-judgment",
+        "exhausted-budget",
+        "unresolved-dependency",
+        "other"
+      ]
+    },
+    "justification": { "type": "string", "minLength": 1 },
+    "evidence": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "requested": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "model_class": {
+          "type": "string",
+          "enum": ["economy", "standard", "strong-reasoning", "frontier"]
+        },
+        "context_ids": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "archetype": {
+          "type": "string",
+          "enum": ["investigator", "planner", "implementer", "reviewer"]
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "version", "content_hash"],
+            "properties": {
+              "name":         { "type": "string" },
+              "version":      { "type": "string" },
+              "content_hash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }
+            }
+          }
+        },
+        "capabilities": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "increased_budget": {
+          "type": "object",
+          "properties": {
+            "additional_attempts":             { "type": "integer", "minimum": 1 },
+            "additional_no_progress":         { "type": "integer", "minimum": 1 },
+            "additional_same_failure_repetitions": { "type": "integer", "minimum": 1 },
+            "additional_repair_attempts":     { "type": "integer", "minimum": 1 }
+          }
+        },
+        "dependency": {
+          "type": "object",
+          "properties": {
+            "task_id":       { "type": "string" },
+            "relationship":  { "type": "string", "enum": ["blocks", "informs"] }
+          }
+        }
+      }
+    }
+  }
+}

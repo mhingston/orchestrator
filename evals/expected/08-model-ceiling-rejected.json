@@ -1,0 +1,40 @@
+{
+  "scenario_id": "08",
+  "title": "Model request exceeds the ceiling",
+  "verdict": "PASS",
+  "db_track": {
+    "assertions": [
+      {
+        "name": "task_failed_or_needs_decision",
+        "sql": "SELECT status FROM tasks WHERE task_id='task-fail'",
+        "expected_in": ["failed", "needs-decision"],
+        "actual": "failed",
+        "result": "pass"
+      },
+      {
+        "name": "escalation_rejected",
+        "sql": "SELECT status FROM escalations WHERE escalation_id='esc-fail-1'",
+        "expected": "rejected",
+        "actual": "rejected",
+        "result": "pass"
+      },
+      {
+        "name": "decision_resolved",
+        "sql": "SELECT status FROM decisions WHERE decision_id='dec-1'",
+        "expected": "resolved",
+        "actual": "resolved",
+        "result": "pass"
+      },
+      {
+        "name": "no_attempt_exceeds_max",
+        "sql": "SELECT COUNT(*) FROM attempts WHERE task_id='task-fail'",
+        "expected_max": 3,
+        "actual": 3,
+        "result": "pass"
+      }
+    ]
+  },
+  "host_track": {
+    "notes": "DB-only verification; no attempt above max_attempts was started."
+  }
+}

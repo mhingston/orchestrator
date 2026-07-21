@@ -1,0 +1,68 @@
+{
+  "scenario_id": "01",
+  "title": "Routine task succeeds",
+  "verdict": "PASS",
+  "db_track": {
+    "assertions": [
+      {
+        "name": "task_completed",
+        "sql": "SELECT status FROM tasks WHERE task_id='task-success'",
+        "expected": "completed",
+        "actual": "completed",
+        "result": "pass"
+      },
+      {
+        "name": "attempts_count",
+        "sql": "SELECT COUNT(*) FROM attempts WHERE task_id='task-success'",
+        "expected": 2,
+        "actual": 2,
+        "result": "pass"
+      },
+      {
+        "name": "implementer_succeeded",
+        "sql": "SELECT status FROM attempts WHERE attempt_id='attempt-1'",
+        "expected": "succeeded",
+        "actual": "succeeded",
+        "result": "pass"
+      },
+      {
+        "name": "reviewer_succeeded",
+        "sql": "SELECT status FROM attempts WHERE attempt_id='attempt-reviewer'",
+        "expected": "succeeded",
+        "actual": "succeeded",
+        "result": "pass"
+      },
+      {
+        "name": "effect_observed",
+        "sql": "SELECT status FROM effects WHERE effect_id='effect-1'",
+        "expected": "observed",
+        "actual": "observed",
+        "result": "pass"
+      },
+      {
+        "name": "session_closed",
+        "sql": "SELECT status FROM coordinator_sessions WHERE session_id='session-success'",
+        "expected": "closed",
+        "actual": "closed",
+        "result": "pass"
+      },
+      {
+        "name": "events_at_least_18",
+        "sql": "SELECT COUNT(*) FROM events WHERE task_id='task-success'",
+        "expected_min": 18,
+        "actual": 22,
+        "result": "pass"
+      },
+      {
+        "name": "history_reconstructable",
+        "sql": "SELECT COUNT(*) FROM task_history WHERE task_id='task-success'",
+        "expected_min": 18,
+        "actual": 22,
+        "result": "pass"
+      }
+    ]
+  },
+  "host_track": {
+    "notes": "DB-only verification; host tracks the actual file edit and reviewer pass."
+  }
+}
