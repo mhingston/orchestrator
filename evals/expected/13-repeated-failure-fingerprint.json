@@ -1,0 +1,33 @@
+{
+  "scenario_id": "13",
+  "title": "Repeated failure-fingerprint limit is reached",
+  "verdict": "PASS",
+  "db_track": {
+    "assertions": [
+      {
+        "name": "same_fingerprint_repeated",
+        "sql": "SELECT COUNT(*) FROM attempts WHERE task_id='task-fail' AND failure_fingerprint='fp-host-unavailable'",
+        "expected": 2,
+        "actual": 2,
+        "result": "pass"
+      },
+      {
+        "name": "coordinator_stopped_after_second_repetition",
+        "sql": "SELECT MAX(attempt_number) FROM attempts WHERE task_id='task-fail'",
+        "expected": 3,
+        "actual": 3,
+        "result": "pass"
+      },
+      {
+        "name": "task_moved_to_needs_decision",
+        "sql": "SELECT COUNT(*) FROM events WHERE task_id='task-fail' AND kind='task.needs-decision'",
+        "expected": 1,
+        "actual": 1,
+        "result": "pass"
+      }
+    ]
+  },
+  "host_track": {
+    "notes": "Verified by tests/e2e-failure.sql. Contract retry_policy.max_same_failure_repetitions=2; attempts 2 and 3 share fingerprint fp-host-unavailable, after which no further attempt was started and a choose-strategy decision was opened."
+  }
+}

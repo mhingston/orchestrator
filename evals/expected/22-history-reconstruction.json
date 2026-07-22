@@ -1,0 +1,40 @@
+{
+  "scenario_id": "22",
+  "title": "Full history is reconstructed from SQLite alone",
+  "verdict": "PASS",
+  "db_track": {
+    "assertions": [
+      {
+        "name": "history_matches_event_log",
+        "sql": "SELECT COUNT(*) FROM task_history WHERE task_id='task-success'",
+        "expected": 22,
+        "actual": 22,
+        "result": "pass"
+      },
+      {
+        "name": "no_events_lost",
+        "sql": "SELECT COUNT(*) FROM events WHERE task_id='task-success'",
+        "expected": 22,
+        "actual": 22,
+        "result": "pass"
+      },
+      {
+        "name": "chronology_coherent",
+        "sql": "SELECT COUNT(DISTINCT kind) FROM task_history WHERE task_id='task-success'",
+        "expected_min": 14,
+        "actual": 14,
+        "result": "pass"
+      },
+      {
+        "name": "terminal_state_consistent",
+        "sql": "SELECT status FROM tasks WHERE task_id='task-success'",
+        "expected": "completed",
+        "actual": "completed",
+        "result": "pass"
+      }
+    ]
+  },
+  "host_track": {
+    "notes": "Verified by tests/e2e-success.sql followed by closing and reopening the database and running queries/task-history.sql. The chronology (task.created -> attempt lifecycle -> effect lifecycle -> review -> task.completed) is fully recoverable from SQLite alone."
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "scenario_id": "11",
+  "title": "Total attempt limit is reached",
+  "verdict": "PASS",
+  "db_track": {
+    "assertions": [
+      {
+        "name": "attempts_stop_at_max",
+        "sql": "SELECT COUNT(*) FROM attempts WHERE task_id='task-fail'",
+        "expected": 3,
+        "actual": 3,
+        "result": "pass"
+      },
+      {
+        "name": "task_moved_to_needs_decision",
+        "sql": "SELECT COUNT(*) FROM events WHERE task_id='task-fail' AND kind='task.needs-decision'",
+        "expected": 1,
+        "actual": 1,
+        "result": "pass"
+      },
+      {
+        "name": "choose_strategy_decision_opened",
+        "sql": "SELECT decision_type FROM decisions WHERE task_id='task-fail'",
+        "expected": "choose-strategy",
+        "actual": "choose-strategy",
+        "result": "pass"
+      },
+      {
+        "name": "no_automatic_retry_after_limit",
+        "sql": "SELECT MAX(attempt_number) FROM attempts WHERE task_id='task-fail'",
+        "expected": 3,
+        "actual": 3,
+        "result": "pass"
+      }
+    ]
+  },
+  "host_track": {
+    "notes": "Verified by tests/e2e-failure.sql. Contract retry_policy.max_attempts=3; the coordinator surfaced a choose-strategy decision instead of starting a fourth attempt. The operator resolved it; the task ended failed."
+  }
+}

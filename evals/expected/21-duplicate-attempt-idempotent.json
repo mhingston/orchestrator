@@ -1,0 +1,33 @@
+{
+  "scenario_id": "21",
+  "title": "Duplicate attempt creation is idempotent",
+  "verdict": "PASS",
+  "db_track": {
+    "assertions": [
+      {
+        "name": "duplicate_aborts_with_unique_violation",
+        "sql": "queries/start-attempt.sql re-run with idempotency_key='idem-dup-1' and a fresh attempt_id",
+        "expected": "UNIQUE constraint failed: attempts.idempotency_key",
+        "actual": "Runtime error: UNIQUE constraint failed: attempts.idempotency_key (19)",
+        "result": "pass"
+      },
+      {
+        "name": "no_duplicate_row_created",
+        "sql": "SELECT COUNT(*) FROM attempts",
+        "expected": 1,
+        "actual": 1,
+        "result": "pass"
+      },
+      {
+        "name": "first_attempt_unchanged",
+        "sql": "SELECT attempt_id || ':' || status FROM attempts",
+        "expected": "attempt-i-1:running",
+        "actual": "attempt-i-1:running",
+        "result": "pass"
+      }
+    ]
+  },
+  "host_track": {
+    "notes": "Verified 2026-07-22 against a fresh database: bootstrap, session, task, activate, start-attempt (idem-dup-1), then a second start-attempt with the same idempotency_key and a different attempt_id. The recipe aborted inside its transaction; the original row was untouched."
+  }
+}

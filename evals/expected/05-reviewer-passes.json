@@ -1,0 +1,40 @@
+{
+  "scenario_id": "05",
+  "title": "Reviewer passes",
+  "verdict": "PASS",
+  "db_track": {
+    "assertions": [
+      {
+        "name": "reviewer_bound_to_same_task",
+        "sql": "SELECT task_id FROM attempts WHERE attempt_id='attempt-reviewer'",
+        "expected": "task-success",
+        "actual": "task-success",
+        "result": "pass"
+      },
+      {
+        "name": "independent_specialist_spec",
+        "sql": "SELECT COUNT(DISTINCT specialist_spec_hash) FROM attempts WHERE task_id='task-success'",
+        "expected": 2,
+        "actual": 2,
+        "result": "pass"
+      },
+      {
+        "name": "reviewer_succeeded",
+        "sql": "SELECT status FROM attempts WHERE attempt_id='attempt-reviewer'",
+        "expected": "succeeded",
+        "actual": "succeeded",
+        "result": "pass"
+      },
+      {
+        "name": "verdict_pass",
+        "sql": "SELECT json_extract(result_json,'$.verdict') FROM attempts WHERE attempt_id='attempt-reviewer'",
+        "expected": "pass",
+        "actual": "pass",
+        "result": "pass"
+      }
+    ]
+  },
+  "host_track": {
+    "notes": "Verified by tests/e2e-success.sql. Reviewer ran as a separate attempt with its own specialist spec; findings marked the blocking criterion supported."
+  }
+}

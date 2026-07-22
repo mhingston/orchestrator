@@ -1,0 +1,33 @@
+{
+  "scenario_id": "04",
+  "title": "Coordinator applies the effect",
+  "verdict": "PASS",
+  "db_track": {
+    "assertions": [
+      {
+        "name": "effect_observed",
+        "sql": "SELECT status FROM effects WHERE effect_id='effect-1'",
+        "expected": "observed",
+        "actual": "observed",
+        "result": "pass"
+      },
+      {
+        "name": "after_state_hash_recorded",
+        "sql": "SELECT json_extract(observation_json,'$.after_sha256') FROM effects WHERE effect_id='effect-1'",
+        "expected": "sha256:hello",
+        "actual": "sha256:hello",
+        "result": "pass"
+      },
+      {
+        "name": "full_lifecycle_events",
+        "sql": "SELECT COUNT(*) FROM events WHERE kind IN ('effect.approved','effect.applying','effect.applied','effect.observed') AND task_id='task-success'",
+        "expected": 4,
+        "actual": 4,
+        "result": "pass"
+      }
+    ]
+  },
+  "host_track": {
+    "notes": "Verified by tests/e2e-success.sql. The file write itself is a coordinator host action; the DB records the prepare/apply/observe lifecycle and the after-state hash."
+  }
+}

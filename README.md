@@ -95,8 +95,7 @@ means one skill file and an entry in the relevant agent's
 ## What this is *not*
 
 These are not implementation gaps — they are design choices. The
-implementation plan forbids each of these. Drift guards live in
-`README.md` and `AGENTS.md`.
+implementation plan forbids each of these.
 
 - **No orchestration application** — no Go / Python / TypeScript /
   Rust service sitting between the coordinator and SQLite.
@@ -187,13 +186,13 @@ sqlite3 "$DB" "SELECT effect_id, status FROM effects;"
 # effect-1 | observed
 
 sqlite3 "$DB" "SELECT COUNT(*) FROM events;"
-# 22
+# 26
 ```
 
 That is the system working end-to-end: a task was created, an
 implementer attempt ran, an effect was proposed / approved /
 prepared / applied / observed, an independent reviewer attempt
-ran, and the task completed. Twenty-two events are recorded in
+ran, and the task completed. Twenty-six events are recorded in
 the audit trail.
 
 ### Try the failure path
@@ -252,9 +251,6 @@ automatic retry of the uncertain effect.
 ```
 orchestrator/
 ├── README.md                  this file
-├── AGENTS.md                  principal / capability agreement
-│                              (binding for any agent working here)
-├── COMPLETION_REPORT.md       Section 27 traceability matrix
 │
 ├── agents/                    agent definitions (5 files)
 │   ├── coordinator.md         system prompt + tools + caps + entry skill
@@ -263,15 +259,16 @@ orchestrator/
 │   ├── implementer.md         effect proposals as data
 │   └── reviewer.md            independent verification only
 │
-├── schema/                    canonical SQLite schema (6 files)
+├── schema/                    canonical SQLite schema (7 files)
 │   ├── 001_initial.sql            tables + indexes
 │   ├── 002_views.sql              read-only projections
 │   ├── 003_triggers.sql           transition + immutability +
 │   │                              audit triggers
 │   ├── 004_seed_transitions.sql   allowed_*_transitions rows
 │   ├── 005_recipe_guards.sql      recipe_check sentinel
-│   └── 006_dynamic_skills.sql     skills table + transition
-│                                  guards for propose/promote/reject
+│   ├── 006_dynamic_skills.sql     skills table + transition
+│   │                              guards for propose/promote/reject
+│   └── 007_denial_reason.sql      per-capability denial reasons
 │
 ├── queries/                   38 transaction recipes
 │   ├── bootstrap-root-policy.sql   start here
@@ -451,20 +448,17 @@ creation is not.
 ## Reading order if you want to understand the design
 
 1. `README.md` — the binding commitments.
-2. `AGENTS.md` — who is allowed to do what.
-3. `agents/coordinator.md` — what the coordinator agent is.
-4. `docs/architecture.md` — the four components and why there is
+2. `agents/coordinator.md` — what the coordinator agent is.
+3. `docs/architecture.md` — the four components and why there is
    no fifth.
-5. `docs/state-model.md` — every table, every transition, every
+4. `docs/state-model.md` — every table, every transition, every
    trigger.
-6. `docs/operating-guide.md` — what the coordinator does, step
+5. `docs/operating-guide.md` — what the coordinator does, step
    by step.
-7. `docs/limitations.md` — what the system deliberately does
+6. `docs/limitations.md` — what the system deliberately does
    *not* guarantee.
-8. `COMPLETION_REPORT.md` — the Section 27 traceability matrix
-   from the plan.
 
-For a quick read, the `README.md` files and `docs/architecture.md`
+For a quick read, `README.md` and `docs/architecture.md`
 are enough. For implementation work, start with `docs/state-model.md`
 and `queries/`.
 

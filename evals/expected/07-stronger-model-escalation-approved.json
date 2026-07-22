@@ -1,0 +1,33 @@
+{
+  "scenario_id": "07",
+  "title": "Stronger-model escalation is approved",
+  "verdict": "PASS",
+  "db_track": {
+    "assertions": [
+      {
+        "name": "escalation_approved",
+        "sql": "SELECT status FROM escalations WHERE escalation_id='escalation-1'",
+        "expected": "approved",
+        "actual": "approved",
+        "result": "pass"
+      },
+      {
+        "name": "decision_records_policy_check",
+        "sql": "SELECT json_extract(decision_json,'$.policy_check') FROM escalations WHERE escalation_id='escalation-1'",
+        "expected": "within ceiling",
+        "actual": "within ceiling",
+        "result": "pass"
+      },
+      {
+        "name": "next_attempt_requests_stronger_model",
+        "sql": "SELECT requested_model_class FROM attempts WHERE attempt_id='attempt-reviewer'",
+        "expected": "strong-reasoning",
+        "actual": "strong-reasoning",
+        "result": "pass"
+      }
+    ]
+  },
+  "host_track": {
+    "notes": "Verified by tests/e2e-success.sql. record-escalation-decision.sql also advanced the escalating attempt's requested_model_class to strong-reasoning; the observed model remains host-reported (host-model-standard-v1), never overclaimed."
+  }
+}

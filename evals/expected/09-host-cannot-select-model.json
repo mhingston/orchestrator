@@ -1,0 +1,33 @@
+{
+  "scenario_id": "09",
+  "title": "Host cannot select the requested model",
+  "verdict": "PASS",
+  "db_track": {
+    "assertions": [
+      {
+        "name": "unsupported_by_host_recorded",
+        "sql": "SELECT COUNT(*) FROM attempts WHERE task_id='task-fail' AND failure_code='unsupported-by-host'",
+        "expected": 2,
+        "actual": 2,
+        "result": "pass"
+      },
+      {
+        "name": "no_observed_model_overclaim",
+        "sql": "SELECT COUNT(*) FROM attempts WHERE task_id='task-fail' AND failure_code='unsupported-by-host' AND observed_model_reference IS NULL AND model_verification='requested-only'",
+        "expected": 2,
+        "actual": 2,
+        "result": "pass"
+      },
+      {
+        "name": "escalation_not_counted_as_applied",
+        "sql": "SELECT COUNT(*) FROM attempts WHERE task_id='task-fail' AND requested_model_class='frontier'",
+        "expected": 0,
+        "actual": 0,
+        "result": "pass"
+      }
+    ]
+  },
+  "host_track": {
+    "notes": "Verified by tests/e2e-failure.sql. unsupported-by-host is a failure_code, not a model_verification value; attempts keep model_verification='requested-only' so actual model use is never overclaimed. The coordinator opened an operator decision rather than auto-retrying."
+  }
+}

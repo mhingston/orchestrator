@@ -1,0 +1,33 @@
+{
+  "scenario_id": "03",
+  "title": "Implementer proposes an effect",
+  "verdict": "PASS",
+  "db_track": {
+    "assertions": [
+      {
+        "name": "effect_registered_with_proposal_hash",
+        "sql": "SELECT proposal_hash FROM effects WHERE effect_id='effect-1'",
+        "expected": "sha256:proposal-1",
+        "actual": "sha256:proposal-1",
+        "result": "pass"
+      },
+      {
+        "name": "effect_proposed_event_recorded",
+        "sql": "SELECT COUNT(*) FROM events WHERE kind='effect.proposed' AND task_id='task-success'",
+        "expected": 1,
+        "actual": 1,
+        "result": "pass"
+      },
+      {
+        "name": "proposal_bound_to_attempt",
+        "sql": "SELECT attempt_id FROM effects WHERE effect_id='effect-1'",
+        "expected": "attempt-1",
+        "actual": "attempt-1",
+        "result": "pass"
+      }
+    ]
+  },
+  "host_track": {
+    "notes": "Verified by tests/e2e-success.sql. The proposal arrived as data inside the attempt result; the coordinator registered it via queries/register-effect.sql."
+  }
+}

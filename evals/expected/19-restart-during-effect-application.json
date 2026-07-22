@@ -1,0 +1,40 @@
+{
+  "scenario_id": "19",
+  "title": "Coordinator restarts during effect application",
+  "verdict": "PASS",
+  "db_track": {
+    "assertions": [
+      {
+        "name": "old_session_interrupted",
+        "sql": "SELECT status FROM coordinator_sessions WHERE session_id='session-1'",
+        "expected": "interrupted",
+        "actual": "interrupted",
+        "result": "pass"
+      },
+      {
+        "name": "effect_moved_to_reconciliation_required",
+        "sql": "SELECT COUNT(*) FROM events WHERE kind='effect.reconciliation-required'",
+        "expected": 1,
+        "actual": 1,
+        "result": "pass"
+      },
+      {
+        "name": "reconcile_reports_uncertain_effect",
+        "sql": "SELECT json_extract(detail_json,'$.effects_reconciliation') FROM events WHERE kind='session.reconciled' AND json_extract(detail_json,'$.previous_session_count')=1",
+        "expected": 1,
+        "actual": 1,
+        "result": "pass"
+      },
+      {
+        "name": "no_automatic_retry_of_uncertain_effect",
+        "sql": "SELECT COUNT(*) FROM events WHERE kind='effect.applying'",
+        "expected": 1,
+        "actual": 1,
+        "result": "pass"
+      }
+    ]
+  },
+  "host_track": {
+    "notes": "Verified by tests/e2e-recovery.sql. The effect left in 'applying' moved to 'reconciliation-required' at restart and was never re-applied automatically; it reached 'observed' only via the explicit operator/coordinator reconciliation recipe."
+  }
+}
