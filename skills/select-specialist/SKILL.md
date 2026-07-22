@@ -33,6 +33,13 @@ skills and policy.
    - `planner` for ordered approach + risk identification,
    - `implementer` for producing an effect proposal,
    - `reviewer` for independent verification.
+   - Or a **dynamic agent**: a promoted row in the `agents` table.
+     Resolve it by `name`, `version`, and `content_hash`; require
+     `status = 'promoted'` — selection fails on a proposed,
+     rejected, missing, or hash-drifting agent. Set the spec's
+     `archetype` to the agent's `base_archetype` and pin the
+     reference in the spec's `agent` field. The base archetype
+     drives the capability subtractions below.
 
 2. **Select skills.**
    - Skills are referenced by `name`, `version`, and `content_hash`.
@@ -48,7 +55,7 @@ skills and policy.
      - planner: `effect.apply`
      - implementer: same as planner (cannot apply)
      - reviewer: `effect.propose`, `effect.apply`, `agent.delegate`,
-       `task.complete`, `skill.promote`
+       `task.complete`, `skill.promote`, `agent.promote`
 
 4. **Set the model policy.**
    - `initial_class`: the model class the *first* attempt under
@@ -88,9 +95,11 @@ attempt.
 
 - It must not include `agent.delegate = true`. Specialists cannot
   nest.
-- It must not request `effect.apply`, `task.complete`, or
-  `skill.promote` for any specialist.
+- It must not request `effect.apply`, `task.complete`,
+  `skill.promote`, or `agent.promote` for any specialist.
 - It must not promote a task-local skill. Promotion is a separate
   workflow owned by the operator.
+- It must not reference a dynamic agent that is not `promoted`,
+  nor one whose `content_hash` does not match the promoted row.
 - It must not exceed the task ceiling or the root ceiling.
-- It must not silently pin a skill without a content_hash.
+- It must not silently pin a skill or agent without a content_hash.

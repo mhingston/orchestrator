@@ -151,6 +151,8 @@ model.escalation.request
 capability.escalation.request
 skill.propose
 skill.promote
+agent.propose
+agent.promote
 ```
 
 Granted capabilities are the intersection of:
@@ -163,7 +165,7 @@ The attempt row persists *requested*, *granted*, and *denied* sets with
 denial reason. The coordinator inspects the delta before invoking.
 
 No subagent ever holds `effect.apply`, `task.complete`, `agent.delegate`,
-or `skill.promote`.
+`skill.promote`, or `agent.promote`.
 
 ## Model policy
 
@@ -189,3 +191,12 @@ archetype + selected skills + immutable task contract + bounded policy
 It is persisted on the attempt. It does not become a persistent role. To
 make a durable skill or specialist profile, the operator runs a separate
 authorised promotion flow — and only the operator can authorise it.
+
+The `archetype` is normally one of the four built-ins. It can also be a
+*dynamic agent*: a coordinator-proposed, operator-promoted row in the
+`agents` table, pinned on the spec by `name`/`version`/`content_hash`.
+A dynamic agent is always a `bounded-subagent` built on one of the four
+base archetypes, never a principal, and never user-invocable — it only
+exists as prompt content spliced into a delegation. Because the
+coordinator builds every child prompt dynamically, no host reload is
+needed to use one.

@@ -44,6 +44,17 @@ ready to call a subagent.
    - The task contract (verbatim, from `tasks.contract_json`).
    - The specialist spec (verbatim, from
      `attempts.specialist_spec_json`).
+   - The agent template:
+     - for a built-in archetype, the matching `agents/<name>.md`
+       content (identity, system prompt, prohibitions, output
+       contract);
+     - for a spec that pins `agent` (a dynamic agent), the promoted
+       row's `content` from the `agents` table, read by
+       `name`/`version`/`content_hash` at delegation time. Re-read
+       and re-verify the hash on every delegation; a row that is
+       not `promoted` or whose hash drifts fails the delegation —
+       record `failure_code = invalid-specialist` on the attempt
+       instead of invoking.
    - The granted capability set, as a positive list.
    - Explicit prohibitions:
      - "You may not edit files, run mutating commands, call mutating
@@ -117,6 +128,9 @@ ready to call a subagent.
 ## What this skill must not do
 
 - It must not invoke a subagent without a persisted attempt row.
+- It must not build a prompt from an un-promoted or hash-drifting
+  dynamic agent — re-verify `status` and `content_hash` on every
+  delegation.
 - It must not reinterpret free-form text as success.
 - It must not silently accept a child that exceeded its granted
   capabilities — this is recorded as `capability-misuse`.

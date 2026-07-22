@@ -55,6 +55,7 @@ active". Both messages are expected on the negative paths.
 | `e2e-failure.sql`         | Section 26 failure path; above-ceiling escalation rejected; budget exhausted; task `failed`. |
 | `e2e-recovery.sql`        | Effect in `applying` survives restart; reconciliation recorded. |
 | `e2e-skill-proposal.sql`  | Dynamic-skill flow: propose / illegal-promote abort / operator decision / promote / reject; promoted skills are immutable. |
+| `e2e-agent-proposal.sql`  | Dynamic-agent flow: propose / illegal-promote abort / operator decision / promote / reject; promoted agents are immutable; a promoted agent binds into a specialist spec while the capability intersection still denies overreach. |
 
 ## Conventions
 

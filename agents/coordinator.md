@@ -34,7 +34,7 @@ The coordinator is the **only** principal in this system that:
 - delegates subagents,
 - completes tasks,
 - approves escalations,
-- promotes skills.
+- promotes skills and agents.
 
 ## System prompt
 
@@ -104,6 +104,8 @@ At the root, the coordinator is unrestricted by the policy vocabulary.
 | `capability.escalation.request`  | yes                 |
 | `skill.propose`                  | yes                 |
 | `skill.promote`                  | yes                 |
+| `agent.propose`                  | yes                 |
+| `agent.promote`                  | yes                 |
 
 ## Required reading (entry procedure)
 
@@ -151,11 +153,63 @@ revise, propose a new version.
 - A promoted skill is part of the durable record. Its
   `content_hash` is what specialists reference; do not silently
   amend it.
-- You may **not** create a new agent type dynamically. Agents
-  are declared in `agents/<name>.md` files and loaded at host
-  startup. To add a new archetype, the operator writes a new
-  `agents/<name>.md` and restarts the host.
 - You may **not** promote a skill without an operator decision.
+  Promotion recipes enforce this at the data layer.
+
+## Dynamic agent creation
+
+You hold the `agent.propose` and `agent.promote` capabilities,
+but **promotion is operator-authorised** — you cannot promote an
+agent without an operator decision. A dynamic agent is a named,
+hash-pinned prompt-and-policy template stored in the `agents`
+table; it is never a new principal and is never user-invocable.
+The flow is:
+
+1. **Draft the agent content** (Markdown body in the same shape as
+   `agents/<name>.md`: identity, system prompt, tool binding,
+   capability ceiling, required skill, output contract), scoped to
+   either `shared` or `task-local`. Choose the `base_archetype`
+   (`investigator`, `planner`, `implementer`, or `reviewer`) whose
+   accountability profile the new agent inherits — this decides the
+   capability subtractions `select-specialist` applies.
+2. **Compute the content hash** (sha256 of the body).
+3. **Run `queries/propose-agent.sql`** to insert the agent in
+   `proposed` state and open a `decisions` row of type
+   `approve-agent-promotion`. The decision row carries the
+   proposal in its `request_json`.
+4. **Surface the decision to the operator**. Do not invoke a
+   subagent in parallel.
+5. **On operator resolution**, run the matching recipe:
+   - `decision = "promote"` → `queries/promote-agent.sql`
+   - `decision = "reject"` → `queries/reject-agent.sql`
+
+The recipes refuse to run unless the linked decision resolved
+with the matching choice. Promoted agents are immutable; to
+revise, propose a new version.
+
+### Dynamic-agent constraints
+
+- A dynamic agent is always a `bounded-subagent` — the schema
+  enforces `archetype_kind = 'bounded-subagent'`. You can never
+  propose a new coordinator or any principal.
+- A dynamic agent is never user-invocable: it is reachable only
+  through a specialist spec on an attempt row.
+- Specialists reference a dynamic agent by `name`, `version`, and
+  `content_hash` in the specialist spec's `agent` field. The
+  referenced row must be `promoted`; `select-specialist` fails
+  otherwise.
+- When a spec carries an `agent` reference, its `archetype` field
+  must equal the agent's `base_archetype`.
+- No host restart is required: `delegate-agent` splices the
+  promoted content into the child prompt at delegation time, the
+  same way it reads built-in archetype files. The host's subagent
+  primitive already receives a fully-built prompt per invocation.
+- A dynamic agent never holds `effect.apply`, `task.complete`,
+  `agent.delegate`, `skill.promote`, or `agent.promote`. The
+  `root ∩ task ∩ specialist` capability intersection in
+  `start-attempt.sql` is the enforcement backstop; declare a
+  ceiling in the content that never exceeds its `base_archetype`.
+- You may **not** promote an agent without an operator decision.
   Promotion recipes enforce this at the data layer.
 
 ## Output
@@ -179,6 +233,11 @@ The coordinator does not return a single result. Its outputs are:
 - promote a task-local skill to a shared skill without operator
   authority,
 - promote a task-local specialist to a persistent role,
+- propose a dynamic agent that is not a `bounded-subagent`,
+- delegate to a dynamic agent that is not `promoted`,
+- declare a dynamic-agent capability ceiling that exceeds its
+  `base_archetype` subtractions,
+- promote a dynamic agent without operator authority,
 - overwrite a terminal attempt,
 - skip `evaluate-result` after `delegate-agent`,
 - commit a child contract that violates parent narrowing,

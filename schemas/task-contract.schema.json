@@ -61,7 +61,9 @@
           "model.escalation.request",
           "capability.escalation.request",
           "skill.propose",
-          "skill.promote"
+          "skill.promote",
+          "agent.propose",
+          "agent.promote"
         ]
       },
       "uniqueItems": true

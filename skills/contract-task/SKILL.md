@@ -124,8 +124,8 @@ A new task row in SQLite with:
 
 - It must not write SQLite directly. The recipe does that.
 - It must not include forbidden capabilities. `effect.apply`,
-  `task.complete`, `agent.delegate`, `skill.promote` are coordinator
-  capabilities and must never appear in a subagent's
+  `task.complete`, `agent.delegate`, `skill.promote`, `agent.promote`
+  are coordinator capabilities and must never appear in a subagent's
   `permitted_capabilities`.
 - It must not allow the task's `model_policy.ceiling_class` to
   exceed the root policy's `model_ceiling`.

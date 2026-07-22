@@ -84,6 +84,8 @@ Same as the investigator: read-only surface only.
 | `task.complete`                  | **no**          |
 | `skill.propose`                  | **no**          |
 | `skill.promote`                  | **no**          |
+| `agent.propose`                  | **no**          |
+| `agent.promote`                  | **no**          |
 
 The planner may *propose* effects but cannot *apply* them. The
 schema's `effect-proposal.schema.json` describes what a valid

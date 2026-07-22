@@ -113,16 +113,20 @@ implementation plan forbids each of these.
 - **No overclaiming model use** — a request for a stronger model
   is recorded as such; only what the host actually used is
   recorded as observed.
-- **No auto-promotion of skills** — promotion to a shared skill
-  is operator-authorised. The coordinator can *propose* a skill
-  via `queries/propose-skill.sql`, which opens a `decisions`
-  row; the operator decides; the coordinator then runs
-  `promote-skill.sql` or `reject-skill.sql`. The promotion recipe
-  refuses to run without the operator's decision.
-- **No dynamic agent creation** — agents are declared in
-  `agents/<name>.md` and loaded at host startup. The coordinator
-  cannot create new archetypes. To add a new agent type, the
-  operator writes the file and restarts the host.
+- **No auto-promotion of skills or agents** — promotion to a
+  shared skill or a promoted dynamic agent is operator-authorised.
+  The coordinator can *propose* via `queries/propose-skill.sql` or
+  `queries/propose-agent.sql`, which opens a `decisions` row; the
+  operator decides; the coordinator then runs the matching promote
+  or reject recipe. The promotion recipes refuse to run without
+  the operator's decision.
+- **No dynamic principals** — the coordinator can propose new
+  *bounded-subagent* archetypes at runtime (recorded in the
+  `agents` table, promoted only with operator authority), but it
+  can never create a new coordinator or any principal, and dynamic
+  agents are never user-invocable. Static agents in
+  `agents/<name>.md` remain the source of truth for the four
+  built-in archetypes.
 
 ---
 
@@ -149,7 +153,7 @@ These are the rules the schema enforces and the skills protect:
 10. Task-local specialists do not mutate shared durable
     instructions. They are pinned to a task id and version, with
     skill versions and content hashes.
-11. Destructive effects and shared-skill promotion require
+11. Destructive effects and shared-skill/agent promotion require
     operator authority.
 12. The database alone is sufficient to reconstruct
     orchestration state after restart.
@@ -259,7 +263,7 @@ orchestrator/
 │   ├── implementer.md         effect proposals as data
 │   └── reviewer.md            independent verification only
 │
-├── schema/                    canonical SQLite schema (7 files)
+├── schema/                    canonical SQLite schema (8 files)
 │   ├── 001_initial.sql            tables + indexes
 │   ├── 002_views.sql              read-only projections
 │   ├── 003_triggers.sql           transition + immutability +
@@ -268,9 +272,11 @@ orchestrator/
 │   ├── 005_recipe_guards.sql      recipe_check sentinel
 │   ├── 006_dynamic_skills.sql     skills table + transition
 │   │                              guards for propose/promote/reject
-│   └── 007_denial_reason.sql      per-capability denial reasons
+│   ├── 007_denial_reason.sql      per-capability denial reasons
+│   └── 008_dynamic_agents.sql     agents table + transition
+│                                  guards for propose/promote/reject
 │
-├── queries/                   38 transaction recipes
+├── queries/                   41 transaction recipes
 │   ├── bootstrap-root-policy.sql   start here
 │   ├── start-coordinator-session.sql
 │   ├── create-task.sql
@@ -281,6 +287,9 @@ orchestrator/
 │   ├── propose-skill.sql            coordinator drafts a skill
 │   ├── promote-skill.sql            operator-authorised promotion
 │   ├── reject-skill.sql             operator-authorised rejection
+│   ├── propose-agent.sql            coordinator drafts a bounded agent
+│   ├── promote-agent.sql            operator-authorised promotion
+│   ├── reject-agent.sql             operator-authorised rejection
 │   ├── complete-task.sql
 │   ├── task-history.sql             reconstruct chronology
 │   └── ...                          see file listing
@@ -325,7 +334,8 @@ orchestrator/
     ├── e2e-success.sql     Section 26 success demo
     ├── e2e-failure.sql     Section 26 failure demo
     ├── e2e-recovery.sql    restart + reconciliation demo
-    ├── e2e-skill-proposal.sql  propose / promote / reject flow
+    ├── e2e-skill-proposal.sql  skill propose / promote / reject flow
+    ├── e2e-agent-proposal.sql  agent propose / promote / reject flow
     └── README.md
 ```
 
@@ -422,26 +432,44 @@ available to any task. A task-local skill is bound to a specific
 
 ## Asking the coordinator for a new agent
 
-In v1, **no**. Agents are pre-loaded at host startup from
-`agents/<name>.md`. The coordinator can route work to any of the
-five existing archetypes (investigator, planner, implementer,
-reviewer) and can swap between them via escalation, but cannot
-create new archetypes at runtime.
+Yes — with the same operator-authorised flow as skills. The
+coordinator holds the `agent.propose` and `agent.promote`
+capabilities, and promotion is *operator-authorised*:
 
-To add a new agent type:
+1. You say: *"create a specialist for SQL migrations."*
+2. The coordinator drafts the agent content (same shape as
+   `agents/<name>.md`: identity, system prompt, tool binding,
+   capability ceiling, output contract), picks the `base_archetype`
+   whose accountability profile it inherits, computes the sha256,
+   and runs `queries/propose-agent.sql`. A row appears in `agents`
+   with status `proposed`, and a `decisions` row of type
+   `approve-agent-promotion` opens.
+3. You review the content and answer the decision:
+   `{"decision": "promote", "reason": "..."}` or
+   `{"decision": "reject", "reason": "..."}`.
+4. The coordinator runs `queries/promote-agent.sql` or
+   `queries/reject-agent.sql`. The recipes refuse to run without
+   your decision — the coordinator *cannot* promote agents alone.
 
-1. You write `agents/<name>.md` (use the existing files as
-   templates).
-2. You restart the host. New sessions load the new agent
-   definition.
+Hard constraints, enforced at the data layer:
 
-This is deliberate. Dynamic agent creation would require the
-host to reload agent definitions mid-session — significant
-complexity for a feature that is rarely needed. Skills, by
-contrast, are pure Markdown that can be recorded in the
-database and bound into specialist specs without host changes,
-which is why dynamic-skill creation is wired up and dynamic-agent
-creation is not.
+- A dynamic agent is always a `bounded-subagent` — never a
+  coordinator, never a principal, never user-invocable. It is
+  reachable only through a specialist spec on an attempt.
+- Specialist specs pin it by `name`, `version`, `content_hash`;
+  `select-specialist` fails on any row that is not `promoted`.
+- Its `base_archetype` (investigator, planner, implementer, or
+  reviewer) drives the capability subtractions — a dynamic agent
+  can never hold `effect.apply`, `task.complete`,
+  `agent.delegate`, `skill.promote`, or `agent.promote`.
+- Promoted agents are immutable; revisions are new versions.
+
+No host restart is needed: the coordinator builds every child
+prompt dynamically at delegation time, so a promoted agent is just
+prompt content read from SQLite instead of disk. Static agents in
+`agents/<name>.md` remain the source of truth for the four
+built-in archetypes; adding a new *built-in* archetype is still an
+operator-write-then-restart operation.
 
 ---
 

@@ -34,8 +34,9 @@ An implementer attempt succeeded, all `acceptance_evidence` is
      state directly).
    - `requested_capabilities`:
      `["context.read", "result.submit", "decision.request"]`.
-     Notably absent: `effect.propose`, `effect.apply`,
-     `agent.delegate`, `task.complete`, `skill.promote`.
+      Notably absent: `effect.propose`, `effect.apply`,
+      `agent.delegate`, `task.complete`, `skill.promote`,
+      `agent.promote`.
    - `model_policy.initial_class` and `ceiling_class` follow
      the task's policy.
    - `delegation.allowed = false`.

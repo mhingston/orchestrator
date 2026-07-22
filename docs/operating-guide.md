@@ -243,3 +243,27 @@ tables by name.
 
 A task-local skill is *not* automatically shared. Promotion is an
 operator-authorised workflow that lives outside this directory.
+
+## How to add a new agent
+
+Two paths, depending on who is doing the adding:
+
+**Operator-added (static).** Write `agents/<name>.md` using the
+existing files as templates and restart the host. Static agents are
+loaded at host startup and remain the source of truth for the four
+built-in archetypes.
+
+**Coordinator-proposed (dynamic).** The coordinator drafts the agent
+content (same shape as `agents/<name>.md`), computes its sha256, and
+runs `queries/propose-agent.sql`. This inserts a `proposed` row in
+`agents` and opens a decision of type `approve-agent-promotion`. The
+operator resolves the decision; the coordinator then runs
+`promote-agent.sql` or `reject-agent.sql`. Constraints:
+
+- The agent is always a `bounded-subagent` on one of the four
+  `base_archetype` profiles — never a principal, never user-invocable.
+- Specialist specs pin it by `name`/`version`/`content_hash`;
+  `select-specialist` fails on any row that is not `promoted`.
+- No host restart is needed: `delegate-agent` splices the promoted
+  content into the child prompt at delegation time.
+- Promoted agents are immutable; revisions are new versions.

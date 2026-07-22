@@ -43,6 +43,9 @@ separately.
 | 20    | Inline fallback records degraded independence             |   7   | host-dependent |
 | 21    | Duplicate attempt creation is idempotent                  |   7   | pass   |
 | 22    | Full history is reconstructed from SQLite alone           |   7   | pass   |
+| 23    | Dynamic agent promotion is operator-authorised            |  10   | pass   |
+| 24    | Promoted dynamic agents are immutable                     |  10   | pass   |
+| 25    | Promoted agent binds into a specialist spec               |  10   | pass   |
 
 ## Scenario 01 — Routine task succeeds
 
@@ -364,6 +367,50 @@ when `native-subagent` is unavailable.
 - Every state change recorded in `events` is retrievable.
 - No data was lost.
 - The chronology is consistent with the inline audit triggers.
+
+## Scenario 23 — Dynamic agent promotion is operator-authorised
+
+**Setup.** Fresh database, coordinator session active.
+
+**Action.**
+1. `propose-agent.sql` (shared scope, base_archetype=implementer).
+2. `promote-agent.sql` *before* the operator resolves the decision.
+3. `resolve-decision.sql` (decision=promote).
+4. `promote-agent.sql` again.
+
+**Expected.**
+- Step 1 creates an `agents` row in `proposed` and a `decisions`
+  row of type `approve-agent-promotion` in `open`.
+- Step 2 aborts via the `recipe_check` sentinel; the agent stays
+  `proposed`.
+- Step 4 succeeds; the agent is `promoted`.
+- The agent row has `archetype_kind = bounded-subagent` (CHECK
+  constraint rejects anything else).
+
+## Scenario 24 — Promoted dynamic agents are immutable
+
+**Setup.** An agent in `promoted` status.
+
+**Action.** `UPDATE agents SET content = ...` on the promoted row.
+
+**Expected.**
+- The `agents_promoted_immutable` trigger aborts the UPDATE.
+- The row's content and content_hash are unchanged.
+
+## Scenario 25 — Promoted agent binds into a specialist spec
+
+**Setup.** A promoted agent; a task whose contract permits
+`context.read`, `effect.propose`, `result.submit`.
+
+**Action.** `start-attempt.sql` with a specialist spec whose
+`agent` field pins the promoted agent by name/version/content_hash,
+requesting `["context.read","effect.propose","effect.apply","result.submit"]`.
+
+**Expected.**
+- The attempt row persists the spec including the `agent` pin.
+- `granted_capabilities_json` excludes `effect.apply`.
+- `denial_reason` records `{"effect.apply":"not_in_task"}` — the
+  dynamic agent cannot exceed the task policy.
 
 ## Eval runner
 

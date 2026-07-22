@@ -96,6 +96,8 @@ It does **not**:
 | `task.complete`                  | **no**           |
 | `skill.propose`                  | **no**           |
 | `skill.promote`                  | **no**           |
+| `agent.propose`                  | **no**           |
+| `agent.promote`                  | **no**           |
 
 The reviewer schema (`schemas/reviewer-result.schema.json`) has no
 `effect_proposals` field; the schema rejects any attempt to embed

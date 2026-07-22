@@ -100,6 +100,8 @@ treated as failed.
 | `task.complete`                  | **no**               |
 | `skill.propose`                  | **no**               |
 | `skill.promote`                  | **no**               |
+| `agent.propose`                  | **no**               |
+| `agent.promote`                  | **no**               |
 
 The granted set is the intersection of `root_policy.capabilities`,
 the task's `permitted_capabilities`, and the specialist spec's

@@ -15,9 +15,13 @@ each, the trigger that enforces them, and the append-only audit trail.
 | `escalations`          | Subagent requests the coordinator decides            |
 | `decisions`            | Open operator decisions                              |
 | `effects`              | Proposed and applied mutations                       |
+| `skills`               | Coordinator-proposed, operator-decided dynamic skills |
+| `agents`               | Coordinator-proposed, operator-decided dynamic bounded-subagent archetypes |
 | `events`               | Append-only audit log of every accepted state change |
 
-Full DDL is in `schema/001_initial.sql`.
+Full DDL is in `schema/001_initial.sql` (core tables),
+`schema/006_dynamic_skills.sql` (skills), and
+`schema/008_dynamic_agents.sql` (agents).
 
 ## IDs
 
@@ -147,6 +151,40 @@ cancelled
 ```
 
 `resolved` and `cancelled` are terminal.
+
+## Skill and agent lifecycles
+
+Dynamic skills (`skills` table) and dynamic agents (`agents` table)
+share the same lifecycle:
+
+```
+proposed
+promoted
+rejected
+```
+
+Allowed transitions are seeded in their own tables
+(`allowed_skill_transitions`, `allowed_agent_transitions`):
+
+```
+proposed  -> promoted, rejected
+promoted  -> rejected      (unreachable in practice: promoted rows are
+                            immutable to UPDATE, enforced by trigger)
+```
+
+- Rows are inserted only in `proposed` state, always together with a
+  `decisions` row (`approve-skill-promotion` or
+  `approve-agent-promotion`).
+- The `promote-*` / `reject-*` recipes refuse to run unless the linked
+  decision resolved with the matching choice — promotion and rejection
+  are operator-authorised at the data layer.
+- `promoted` rows are immutable: a trigger rejects any `UPDATE`.
+  Revisions are new versions under `UNIQUE(scope, name, version)`.
+- Dynamic agents carry two extra constraints: `archetype_kind` is
+  fixed to `bounded-subagent` (a dynamic agent can never be a
+  principal, and is never user-invocable) and `base_archetype` pins
+  one of the four built-in accountability profiles so
+  `select-specialist`'s capability subtractions apply unchanged.
 
 ## Coordinator session lifecycle
 

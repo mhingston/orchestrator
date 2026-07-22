@@ -98,6 +98,8 @@ It does **not**:
 | `task.complete`                  | **no**              |
 | `skill.propose`                  | **no**              |
 | `skill.promote`                  | **no**              |
+| `agent.propose`                  | **no**              |
+| `agent.promote`                  | **no**              |
 
 ## Required reading (entry procedure)
 

@@ -99,13 +99,27 @@ automatically retry it. The next coordinator session surfaces the row
 and waits for an operator decision. This is a safety property; it is
 also a throughput cost.
 
-## Skill promotion is operator-authorised
+## Skill and agent promotion is operator-authorised
 
-A task-local skill is *not* automatically promoted to a shared skill.
-Promotion is an out-of-band workflow that requires operator authority.
-This means a coordinator may re-invent a useful skill many times before
-a human notices. This is intentional. Auto-promotion is a drift
-violation.
+A task-local skill or dynamic agent is *not* automatically promoted to
+a shared one. Promotion is an out-of-band workflow that requires
+operator authority. This means a coordinator may re-invent a useful
+skill or archetype many times before a human notices. This is
+intentional. Auto-promotion is a drift violation.
+
+## Dynamic agents are prompt content, not host registrations
+
+A promoted dynamic agent lives only as a row in the `agents` table.
+The coordinator splices its content into the child prompt at
+delegation time; nothing is registered with the host's agent system.
+This works on hosts whose subagent primitive accepts a fully-built
+prompt per invocation. On a host that registers subagents by name at
+startup, the host needs a single generic "dynamic specialist"
+registration that takes the full spec in its prompt — a one-time host
+configuration, not a runtime dependency. Either way, the host still
+binds only read-only tools to any subagent; the capability ceiling of
+a dynamic agent is enforced by the attempt-level intersection, not by
+the content of its Markdown.
 
 ## SQLite is the only durable store
 
