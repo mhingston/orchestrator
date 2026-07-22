@@ -76,7 +76,10 @@ SELECT
               )))
         )
     ),
-    -- denied = requested - granted
+    -- denied = requested - granted. A requested capability is denied
+    -- when it is missing from the root policy OR the task contract
+    -- (i.e. it is not in root ∩ task). This matches denial_reason
+    -- below and docs/state-model.md.
     (
         SELECT json_group_array(value)
         FROM json_each(:requested_caps_json)
@@ -85,7 +88,7 @@ SELECT
                 SELECT json_extract(policy_json, '$.capabilities')
                 FROM root_policy WHERE singleton = 1
             ))
-            UNION ALL
+            INTERSECT
             SELECT value FROM json_each((
                 SELECT json_extract(contract_json, '$.permitted_capabilities')
                 FROM tasks WHERE task_id = :task_id
