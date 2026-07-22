@@ -325,7 +325,7 @@ orchestrator/
 │   └── limitations.md
 │
 ├── evals/                     eval catalogue
-│   ├── scenarios.yaml      22 scenarios from the plan
+│   ├── scenarios.yaml      25 scenarios from the plan
 │   ├── scoring.md          two-track scoring rubric
 │   ├── fixtures/           sample contracts, specs, results
 │   └── expected/           recorded verdicts
@@ -496,7 +496,7 @@ and `queries/`.
 
 First build. The required first demonstrations (success path,
 failure path, recovery path from Section 26) all pass end-to-end
-against `sqlite3 3.51.0`. The 22 eval scenarios are catalogued
+against `sqlite3 3.51.0`. The 25 eval scenarios are catalogued
 in `evals/scenarios.yaml`; the DB-track portion is verified by
 the e2e tests, the host-track portion is documented for hosts to
 implement.
